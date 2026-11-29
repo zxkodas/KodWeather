@@ -31,6 +31,8 @@ data class Weather(
     val hours: List<Hour>,
     val days: List<Day>,
     val airQuality: AirQuality?,
+    /** Seconds of daylight the day before [today]; null when the response has no past day. */
+    val yesterdayDaylight: Double? = null,
 ) {
     val today: Day? get() = days.firstOrNull()
 }

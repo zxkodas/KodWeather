@@ -42,8 +42,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.setValue
 import app.kweather.ui.scene.SkyType
@@ -115,14 +113,13 @@ private fun WeatherContent(
 ) {
     val scroll = rememberScrollState()
     val density = LocalDensity.current
-    val heroHeight = heroHeight()
     val statusBarPx = WindowInsets.statusBars.getTop(density).toFloat()
-    val heroPx = with(density) { heroHeight.toPx() }
+    var heroPx by remember { mutableFloatStateOf(0f) }
     var textBottom by remember { mutableFloatStateOf(0f) }
     // 0 while the status bar is over the sky, 1 once cards scroll under it.
-    val scrim by remember(statusBarPx, heroPx) {
+    val scrim by remember(statusBarPx) {
         derivedStateOf {
-            ((scroll.value - (heroPx - 2 * statusBarPx)) / statusBarPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
+            if (heroPx == 0f) 0f else ((scroll.value - (heroPx - 2 * statusBarPx)) / statusBarPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
         }
     }
     if (active) StatusBarIcons(dark = if (scrim > 0.5f) !palette.isDark else palette.heroInkIsDark)
@@ -133,17 +130,21 @@ private fun WeatherContent(
         modifier = Modifier.fillMaxSize().background(palette.background),
     ) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-            Box(Modifier.fillMaxWidth().height(heroHeight)) {
+            // The hero is as tall as its text plus a fixed band of scene, so the first card follows closely.
+            Box(Modifier.fillMaxWidth().onSizeChanged { heroPx = it.height.toFloat() }) {
                 // Only the current page animates, so a swipe never has two scenes moving at once.
-                WeatherScene(spec, palette, Modifier.fillMaxSize(), textBottom = textBottom, motion = active)
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .onSizeChanged { textBottom = it.height.toFloat() }
-                        .statusBarsPadding(),
-                ) {
-                    PageHeader(index, count, actions.onOpenPlaces, actions.onOpenSettings, palette.heroInk)
-                    Hero(page, weather, palette.heroInk, Modifier.padding(start = 24.dp, top = 8.dp, bottom = 12.dp))
+                WeatherScene(spec, palette, Modifier.matchParentSize(), textBottom = textBottom, motion = active)
+                Column(Modifier.fillMaxWidth()) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .onSizeChanged { textBottom = it.height.toFloat() }
+                            .statusBarsPadding(),
+                    ) {
+                        PageHeader(index, count, actions.onOpenPlaces, actions.onOpenSettings, palette.heroInk)
+                        Hero(page, weather, palette.heroInk, Modifier.padding(start = 24.dp, top = 8.dp, bottom = 12.dp))
+                    }
+                    Spacer(Modifier.height(SCENE_BAND))
                 }
             }
             Column(
@@ -162,11 +163,6 @@ private fun WeatherContent(
                 ComfortCard(weather)
                 SunMoonCard(weather)
                 DailyCard(weather)
-                Text(
-                    if (page.key.startsWith("demo:")) "Demo data, not a real forecast" else "Updated ${LocalFmt.current.time(weather.fetchedAt)} · Forecast data: Open-Meteo.com",
-                    style = TextStyle(fontSize = 12.sp, color = palette.onCardVariant),
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                )
                 Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
             }
         }
@@ -189,12 +185,8 @@ fun StatusBarIcons(dark: Boolean) {
     }
 }
 
-/** About 60% of the window height, so short phones and landscape still show the first card. */
-@Composable
-private fun heroHeight(): Dp {
-    val windowHeight = LocalWindowInfo.current.containerSize.height
-    return with(LocalDensity.current) { (windowHeight * 0.6f).toDp() }.coerceIn(340.dp, 520.dp)
-}
+/** Scene shown below the hero text: room for the low clouds, the ridge and the grass. */
+private val SCENE_BAND = 176.dp
 
 /** Places button on the left, one dot per page in the middle, settings on the right. */
 @Composable

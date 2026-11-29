@@ -14,6 +14,8 @@ class OpenMeteoApi(private val http: HttpClient) {
             parameter("longitude", longitude)
             parameter("timezone", "auto")
             parameter("forecast_days", 16)
+            // Adds yesterday to the daily list (for "daylight vs yesterday"); hourly still starts now.
+            parameter("past_days", 1)
             parameter("forecast_hours", 48)
             parameter("current", CURRENT)
             parameter("hourly", HOURLY)

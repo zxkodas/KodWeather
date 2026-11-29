@@ -60,6 +60,8 @@ object DemoData {
         val later: List<Condition> = listOf(condition),
         val tempTrend: Double = -0.4,
         val aqi: Int = 28,
+        /** Hours from now with a passing shower, on top of [precip]. */
+        val shower: IntRange? = null,
         val alerts: (OffsetDateTime) -> List<Alert> = { emptyList() },
     )
 
@@ -153,7 +155,7 @@ object DemoData {
                 "Gale-force wind", "Beaufort 8 with gusts near 100 km/h and an orange alert",
                 "Comodoro Rivadavia", "Chubut, Argentina", -45.86, -67.48, today, LocalTime.of(12, 0),
                 Condition.PartlyCloudy, 17.0, feels = 11.0, humidity = 30.0, wind = 65.0, windDir = 260.0, gust = 98.0,
-                pressure = 998.0, aqi = 55,
+                pressure = 998.0, aqi = 55, uv = 6.0, shower = 7..9,
                 alerts = { n -> listOf(alert("gale", "Viento", AlertLevel.Orange, n.minusHours(4), n.plusHours(14), shortTerm = false)) },
             ),
             Spec(
@@ -182,13 +184,14 @@ object DemoData {
             val t = at.withMinute(0).plusHours(i.toLong())
             val swing = 4 * (sin(2 * PI * (t.hour - 9) / 24) - sin(2 * PI * (at.hour - 9) / 24))
             val speed = max(0.0, s.wind * (1 + 0.3 * sin(i / 3.0)) - i * 0.15)
+            val showery = s.shower?.contains(i) == true
             Hour(
                 time = t,
                 temperature = s.temp + swing + s.tempTrend * i * 0.2,
                 feelsLike = s.feels + swing,
-                precipitationProbability = max(0, s.rainChance - i * 6),
-                precipitation = if (i < 6) s.precip * (1 - i / 6.0) else 0.0,
-                condition = s.later[(i / 6) % s.later.size],
+                precipitationProbability = if (showery) 55 else max(0, s.rainChance - i * 6),
+                precipitation = if (showery) 0.4 else if (i < 6) s.precip * (1 - i / 6.0) else 0.0,
+                condition = if (showery) Condition.Showers else s.later[(i / 6) % s.later.size],
                 isDay = isDay(t),
                 wind = Wind(speed, s.windDir + 4 * i, speed * (s.gust / s.wind.coerceAtLeast(1.0))),
                 windSpeed80m = speed * 1.35,
@@ -239,7 +242,9 @@ object DemoData {
             visibility = s.visibility,
             uvIndex = s.uv,
         )
-        val weather = Weather(place, at, current, hours, days, AirQuality(s.aqi, null, null))
+        // 112 s shorter yesterday, so the comparison line shows; none when the sun never sets or never rises.
+        val yesterday = daylight.takeIf { it > 0 && it < 86_000 }?.minus(112.0)
+        val weather = Weather(place, at, current, hours, days, AirQuality(s.aqi, null, null), yesterday)
         return PageState(
             key = place.id,
             place = place,

@@ -15,10 +15,11 @@ Needs JDK 17+ (`jvmToolchain(17)`) and the Android SDK with compile SDK 37.2. If
 ./gradlew testDebugUnitTest --tests 'app.kweather.AlertsTest'                 # one class
 ./gradlew testDebugUnitTest --tests 'app.kweather.UnitsTest.temperatures'     # one test
 SCENE_SET=after ./gradlew testDebugUnitTest --tests 'app.kweather.SceneSnapshotTest'   # scene PNGs -> app/build/scene-snapshots/after/
+./gradlew testDebugUnitTest --tests 'app.kweather.CardSnapshotTest'          # home cards per demo city -> app/build/card-snapshots/
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-There is no lint/format task configured and no emulator setup; the app is checked on a real phone over adb. Unit tests are plain JVM (JUnit 4, Ktor `MockEngine`, `kotlinx-coroutines-test`); there are no instrumented tests. `SceneSnapshotTest` uses Robolectric native graphics to render the hero scene to PNGs for design review (no assertions); use it to look at scene changes without a phone. SMN CAP fixtures live in `app/src/test/resources/smn/`.
+There is no lint/format task configured and no emulator setup; the app is checked on a real phone over adb. Unit tests are plain JVM (JUnit 4, Ktor `MockEngine`, `kotlinx-coroutines-test`); there are no instrumented tests. `SceneSnapshotTest` uses Robolectric native graphics to render the hero scene to PNGs for design review (no assertions); use it to look at scene changes without a phone. `CardSnapshotTest` does the same for the cards below the hero (every demo city, plus imperial units and the expanded hourly view) and fails if any card can't compose. SMN CAP fixtures live in `app/src/test/resources/smn/`.
 
 Versions are pinned in `gradle/libs.versions.toml`. AGP 9 provides built-in Kotlin, so there is no `org.jetbrains.kotlin.android` plugin; only the Compose and serialization compiler plugins are applied.
 

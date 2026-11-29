@@ -36,6 +36,11 @@ android {
         compose = true
         buildConfig = true
     }
+
+    // Robolectric tests get the merged manifest and resources (fonts, the test activity CardSnapshotTest uses).
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
 }
 
 kotlin {
@@ -56,6 +61,8 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.compose.ui.tooling.preview)
     debugImplementation(libs.compose.ui.tooling)
+    // Hosts the empty activity CardSnapshotTest renders into; debug builds only.
+    debugImplementation(libs.compose.ui.test.manifest)
 
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.okhttp)
@@ -66,4 +73,6 @@ dependencies {
     testImplementation(libs.ktor.client.mock)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
 }

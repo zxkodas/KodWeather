@@ -2,7 +2,12 @@ package app.kweather
 
 import app.kweather.domain.ComfortMath
 import app.kweather.domain.Condition
+import app.kweather.domain.Hour
 import app.kweather.domain.MoonMath
+import app.kweather.domain.Outlook
+import app.kweather.domain.Wind
+import app.kweather.ui.durationHm
+import app.kweather.ui.signedDurationMs
 import app.kweather.domain.WindMath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -57,5 +62,63 @@ class WeatherMathTest {
         assertEquals(Condition.HeavySnow, Condition.fromWmo(75))
         assertTrue(Condition.fromWmo(63).isWet)
         assertTrue(Condition.fromWmo(86).isSnowy)
+    }
+
+    private val start = LocalDateTime.of(2026, 11, 25, 12, 0)
+
+    private fun hour(
+        i: Int,
+        speed: Double = 10.0,
+        from: Double = 270.0,
+        gust: Double = speed * 1.5,
+        rain: Double = 0.0,
+        uv: Double? = null,
+        pressure: Double? = null,
+    ) = Hour(
+        start.plusHours(i.toLong()), 15.0, 15.0, 0, rain, Condition.PartlyCloudy, true,
+        Wind(speed, from, gust), null, null, pressure, uv,
+    )
+
+    @Test fun windRoseNamesTheLeadingPoints() {
+        val west = (0 until 24).map { hour(it, from = if (it < 14) 270.0 else 292.5) }
+        assertEquals("W to WNW", Outlook.dominantPoints(Outlook.windRose(west)))
+        val allWest = (0 until 24).map { hour(it, from = 268.0) }
+        assertEquals("W", Outlook.dominantPoints(Outlook.windRose(allWest)))
+        val calm = (0 until 24).map { hour(it, speed = 0.5) }
+        assertEquals("Calm", Outlook.dominantPoints(Outlook.windRose(calm)))
+        val swirl = (0 until 16).map { hour(it, from = it * 22.5) }
+        assertEquals("Variable", Outlook.dominantPoints(Outlook.windRose(swirl)))
+        // Order is clockwise even across north.
+        val north = (0 until 24).map { hour(it, from = if (it < 13) 0.0 else 337.5) }
+        assertEquals("NNW to N", Outlook.dominantPoints(Outlook.windRose(north)))
+    }
+
+    @Test fun peakGustAndPressure() {
+        val hours = (0 until 30).map { hour(it, gust = if (it == 5) 126.0 else if (it == 27) 200.0 else 60.0, pressure = 1004.0 - it * 0.5) }
+        val peak = Outlook.peakGust(hours)!!
+        assertEquals(126.0, peak.hour.wind.gusts, 0.0)
+        assertEquals(5, peak.hoursFromNow)
+        assertEquals(-3.0, Outlook.pressureChange(hours)!!, 1e-9)
+        assertNull(Outlook.pressureChange(hours.take(3)))
+    }
+
+    @Test fun uvAndRainWindows() {
+        val hours = (0 until 24).map { hour(it, uv = listOf(1.0, 3.5, 6.0, 4.0, 2.0).getOrElse(it) { 0.0 }, rain = if (it in 8..9) 0.4 else 0.0) }
+        val uv = Outlook.uvWindow(hours)!!
+        assertEquals(start.plusHours(1), uv.start)
+        assertEquals(start.plusHours(4), uv.end)
+        assertEquals(6.0, uv.peak, 0.0)
+        val rain = Outlook.rainWindow(hours)!!
+        assertEquals(start.plusHours(8), rain.start)
+        assertEquals(start.plusHours(10), rain.end)
+        assertNull(Outlook.rainWindow(hours.map { it.copy(precipitation = 0.05) }))
+        assertTrue(Outlook.rainWindow(listOf(hour(0, rain = 1.0)))!!.startsNow)
+    }
+
+    @Test fun durations() {
+        assertEquals("14 h 36 m", 52_560.0.durationHm())
+        assertEquals("38 m", 2_280.0.durationHm())
+        assertEquals("+1 m 52 s", 112.0.signedDurationMs())
+        assertEquals("\u221248 s", (-48.0).signedDurationMs())
     }
 }

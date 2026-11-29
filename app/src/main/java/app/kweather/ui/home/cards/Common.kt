@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kweather.domain.Condition
 import app.kweather.ui.scene.LocalPalette
+import app.kweather.ui.scene.ScenePalette
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -68,41 +69,44 @@ fun CardTitle(text: String, trailing: String? = null) {
 @Composable
 fun ConditionIcon(condition: Condition, isDay: Boolean, size: Dp = 24.dp) {
     val p = LocalPalette.current
+    Canvas(Modifier.size(size)) { conditionGlyph(condition, isDay, p, this.size.width) }
+}
+
+/** The [ConditionIcon] glyph drawn at the origin of the current DrawScope, [side] px wide. */
+fun DrawScope.conditionGlyph(condition: Condition, isDay: Boolean, p: ScenePalette, side: Float) {
     val ink = p.onCard
-    Canvas(Modifier.size(size)) {
-        val u = this.size.width / 24f
-        when {
-            condition == Condition.Clear || condition == Condition.MostlyClear ->
-                if (isDay) sun(Offset(12f * u, 12f * u), u, p.sunInk) else moon(Offset(12f * u, 12f * u), u, ink)
-            condition == Condition.PartlyCloudy -> {
-                if (isDay) sun(Offset(8.5f * u, 8.5f * u), u * 0.8f, p.sunInk) else moon(Offset(8.5f * u, 8.5f * u), u * 0.8f, ink)
-                cloud(Offset(13.5f * u, 15.5f * u), u * 0.9f, ink, p.card)
-            }
-            condition == Condition.Fog -> repeat(3) { i ->
-                drawLine(ink, Offset(4f * u, (8f + i * 4f) * u), Offset(20f * u, (8f + i * 4f) * u),
-                    strokeWidth = 2f * u, cap = StrokeCap.Round)
-            }
-            condition == Condition.Thunderstorm || condition == Condition.Hail -> {
-                cloud(Offset(12f * u, 10f * u), u, ink, p.card)
-                val bolt = Path().apply {
-                    moveTo(13f * u, 14f * u); lineTo(10f * u, 19f * u); lineTo(12.5f * u, 19f * u)
-                    lineTo(11f * u, 23f * u); lineTo(15.5f * u, 17.5f * u); lineTo(13f * u, 17.5f * u); close()
-                }
-                drawPath(bolt, p.sunInk)
-            }
-            condition.isSnowy -> {
-                cloud(Offset(12f * u, 10f * u), u, ink, p.card)
-                listOf(8f, 12f, 16f).forEach { x -> drawCircle(ink, 1.3f * u, Offset(x * u, 19f * u)) }
-            }
-            condition.isWet -> {
-                cloud(Offset(12f * u, 10f * u), u, ink, p.card)
-                listOf(8f, 12f, 16f).forEach { x ->
-                    drawLine(p.rain, Offset(x * u, 16f * u), Offset((x - 1.2f) * u, 21f * u),
-                        strokeWidth = 1.8f * u, cap = StrokeCap.Round)
-                }
-            }
-            else -> cloud(Offset(12f * u, 13f * u), u, ink, p.card)
+    val u = side / 24f
+    when {
+        condition == Condition.Clear || condition == Condition.MostlyClear ->
+            if (isDay) sun(Offset(12f * u, 12f * u), u, p.sunInk) else moon(Offset(12f * u, 12f * u), u, ink)
+        condition == Condition.PartlyCloudy -> {
+            if (isDay) sun(Offset(8.5f * u, 8.5f * u), u * 0.8f, p.sunInk) else moon(Offset(8.5f * u, 8.5f * u), u * 0.8f, ink)
+            cloud(Offset(13.5f * u, 15.5f * u), u * 0.9f, ink, p.card)
         }
+        condition == Condition.Fog -> repeat(3) { i ->
+            drawLine(ink, Offset(4f * u, (8f + i * 4f) * u), Offset(20f * u, (8f + i * 4f) * u),
+                strokeWidth = 2f * u, cap = StrokeCap.Round)
+        }
+        condition == Condition.Thunderstorm || condition == Condition.Hail -> {
+            cloud(Offset(12f * u, 10f * u), u, ink, p.card)
+            val bolt = Path().apply {
+                moveTo(13f * u, 14f * u); lineTo(10f * u, 19f * u); lineTo(12.5f * u, 19f * u)
+                lineTo(11f * u, 23f * u); lineTo(15.5f * u, 17.5f * u); lineTo(13f * u, 17.5f * u); close()
+            }
+            drawPath(bolt, p.sunInk)
+        }
+        condition.isSnowy -> {
+            cloud(Offset(12f * u, 10f * u), u, ink, p.card)
+            listOf(8f, 12f, 16f).forEach { x -> drawCircle(ink, 1.3f * u, Offset(x * u, 19f * u)) }
+        }
+        condition.isWet -> {
+            cloud(Offset(12f * u, 10f * u), u, ink, p.card)
+            listOf(8f, 12f, 16f).forEach { x ->
+                drawLine(p.rain, Offset(x * u, 16f * u), Offset((x - 1.2f) * u, 21f * u),
+                    strokeWidth = 1.8f * u, cap = StrokeCap.Round)
+            }
+        }
+        else -> cloud(Offset(12f * u, 13f * u), u, ink, p.card)
     }
 }
 

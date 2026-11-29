@@ -4,10 +4,12 @@ import app.kweather.ui.theme.Figures
 import app.kweather.ui.settings.LocalFmt
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -19,16 +21,23 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kweather.domain.Day
 import app.kweather.domain.Weather
+import app.kweather.domain.WindMath
+import app.kweather.domain.labelFor
+import app.kweather.ui.theme.NumberFamily
+import app.kweather.ui.theme.TABULAR
 import app.kweather.ui.scene.LocalPalette
 import app.kweather.ui.shortDay
-import app.kweather.ui.whole
 
 private const val DAYS = 10
 
@@ -41,39 +50,80 @@ fun DailyCard(weather: Weather) {
     val highest = days.maxOf { it.max }
 
     SceneCard {
-        CardTitle("$DAYS-day forecast", "rain · max gust (${LocalFmt.current.windUnit})")
-        days.forEachIndexed { i, day ->
-            if (i > 0) HorizontalDivider(color = p.onCardVariant.copy(alpha = 0.15f))
-            DayRow(day, if (i == 0) "Today" else day.date.shortDay(), lowest, highest)
+        CardTitle("$DAYS-day forecast", "gusts in ${LocalFmt.current.windUnit}")
+        Column {
+            days.forEachIndexed { i, day ->
+                if (i > 0) HorizontalDivider(color = p.onCardVariant.copy(alpha = 0.15f))
+                DayRow(day, if (i == 0) "Today" else day.date.shortDay(), lowest, highest)
+            }
         }
     }
 }
 
+private val GLYPH = 22.dp
+private val GLYPH_GAP = 6.dp
+
+/** Line one: what the day looks like and its temperature range. Line two: rain and the strongest gust. */
 @Composable
 private fun DayRow(day: Day, label: String, lowest: Double, highest: Double) {
     val p = LocalPalette.current
     val f = LocalFmt.current
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 44.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(label, style = TextStyle(fontSize = 15.sp, fontWeight = if (label == "Today") FontWeight.Bold else FontWeight.Normal, color = p.onCard), modifier = Modifier.width(48.dp))
-        ConditionIcon(day.condition, isDay = true, size = 22.dp)
-        Text(
-            if (day.precipitationProbability >= 10) "${day.precipitationProbability}%" else "",
-            style = Figures.copy(fontSize = 12.sp, color = p.rain),
-            modifier = Modifier.width(34.dp),
-        )
-        Text(
-            f.windValue(day.gustMax),
-            style = Figures.copy(fontSize = 12.sp, color = if (day.gustMax >= 50) p.gust else p.onCardVariant),
-            modifier = Modifier.width(24.dp),
-            textAlign = TextAlign.End,
-        )
-        Text(f.temp(day.min), style = Figures.copy(fontSize = 15.sp, color = p.onCardVariant), modifier = Modifier.width(32.dp), textAlign = TextAlign.End)
-        RangeBar(day, lowest, highest, Modifier.weight(1f).height(6.dp))
-        Text(f.temp(day.max), style = Figures.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = p.onCard), modifier = Modifier.width(32.dp))
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(GLYPH_GAP)) {
+            ConditionIcon(day.condition, isDay = true, size = GLYPH)
+            Text(
+                label,
+                style = TextStyle(fontSize = 15.sp, fontWeight = if (label == "Today") FontWeight.Bold else FontWeight.Normal, color = p.onCard),
+                modifier = Modifier.width(44.dp),
+            )
+            // Daily codes describe the daytime sky, so "Sunny" rather than "Clear".
+            Text(
+                day.condition.labelFor(isDay = true),
+                style = TextStyle(fontSize = 13.sp, color = p.onCardVariant),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Text(f.temp(day.min), style = Figures.copy(fontSize = 15.sp, color = p.onCardVariant), modifier = Modifier.width(32.dp), textAlign = TextAlign.End)
+            RangeBar(day, lowest, highest, Modifier.width(70.dp).height(6.dp))
+            Text(f.temp(day.max), style = Figures.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = p.onCard), modifier = Modifier.width(32.dp))
+        }
+        Row(
+            Modifier.padding(start = GLYPH + GLYPH_GAP),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            val figure = SpanStyle(fontFamily = NumberFamily, fontFeatureSettings = TABULAR)
+            val wet = day.precipitationProbability >= 10
+            Text(
+                buildAnnotatedString {
+                    if (wet) {
+                        withStyle(figure) { append("${day.precipitationProbability}%") }
+                        append(" rain")
+                        if (day.precipitationSum >= 0.05) {
+                            append(" · ")
+                            withStyle(figure) { append(f.precip(day.precipitationSum)) }
+                        }
+                    } else {
+                        append("Dry")
+                    }
+                },
+                style = TextStyle(fontSize = 12.sp, color = if (wet) p.rain else p.onCardVariant),
+            )
+            val strong = day.gustMax >= 50
+            val gustColor = if (strong) p.gust else p.onCardVariant
+            Canvas(Modifier.padding(start = 6.dp).size(12.dp)) {
+                windArrow(center, day.windDirection, size.width, gustColor)
+            }
+            Text(
+                buildAnnotatedString {
+                    append("gusts ")
+                    withStyle(figure) { append(f.windValue(day.gustMax)) }
+                    append(" ${WindMath.compassPoint(day.windDirection)}")
+                },
+                style = TextStyle(fontSize = 12.sp, color = gustColor, fontWeight = if (strong) FontWeight.SemiBold else FontWeight.Normal),
+            )
+        }
     }
 }
 

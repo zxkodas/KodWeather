@@ -116,3 +116,72 @@ object MoonMath {
         return (delta * SYNODIC_DAYS).toInt()
     }
 }
+
+/** Plain readings of the hourly forecast that the home cards draw; no formatting here. */
+object Outlook {
+    const val SECTORS = 16
+
+    /**
+     * Summed wind speed per 22.5° sector (index 0 = N), weighting each hour by how hard it blows.
+     * Calm hours (under 1 km/h) have no real direction and are left out.
+     */
+    fun windRose(hours: List<Hour>): DoubleArray {
+        val sums = DoubleArray(SECTORS)
+        hours.filter { it.wind.speed >= 1.0 }.forEach { h ->
+            val d = ((h.wind.direction % 360) + 360) % 360
+            sums[((d + 11.25) / 22.5).toInt() % SECTORS] += h.wind.speed
+        }
+        return sums
+    }
+
+    /** "W", "W to WNW" when a neighbour carries nearly as much, "Variable" when nothing leads, "Calm". */
+    fun dominantPoints(rose: DoubleArray): String {
+        val total = rose.sum()
+        if (total <= 0.0) return "Calm"
+        val top = rose.indices.maxBy { rose[it] }
+        if (rose[top] / total < 0.2) return "Variable"
+        val left = (top + SECTORS - 1) % SECTORS
+        val right = (top + 1) % SECTORS
+        val second = if (rose[left] >= rose[right]) left else right
+        val name = { i: Int -> WindMath.compassPoint(i * 22.5) }
+        if (rose[second] < rose[top] * 0.6) return name(top)
+        // Clockwise order reads naturally: "W to WNW", not "WNW to W".
+        val (a, b) = if (second == right) top to second else second to top
+        return "${name(a)} to ${name(b)}"
+    }
+
+    data class Peak(val hour: Hour, val hoursFromNow: Int)
+
+    /** The strongest gust within the first [within] hours. */
+    fun peakGust(hours: List<Hour>, within: Int = 24): Peak? {
+        val window = hours.take(within)
+        if (window.isEmpty()) return null
+        val i = window.indices.maxBy { window[it].wind.gusts }
+        return Peak(window[i], i)
+    }
+
+    /** hPa change from now to [after] hours later; null if either reading is missing. */
+    fun pressureChange(hours: List<Hour>, after: Int = 6): Double? {
+        val start = hours.firstOrNull()?.pressure ?: return null
+        val end = hours.getOrNull(after)?.pressure ?: return null
+        return end - start
+    }
+
+    /** First run of consecutive hours; [end] is the hour after the last one in the run. */
+    data class Window(val start: LocalDateTime, val end: LocalDateTime, val peak: Double, val startsNow: Boolean)
+
+    /** When the UV index is 3 or more (sun protection advised) in the next 24 hours. */
+    fun uvWindow(hours: List<Hour>): Window? = firstRun(hours.take(24)) { it.uvIndex?.takeIf { uv -> uv >= 3.0 } }
+
+    /** When measurable rain (0.1 mm or more) falls in the next 24 hours. */
+    fun rainWindow(hours: List<Hour>): Window? = firstRun(hours.take(24)) { it.precipitation.takeIf { mm -> mm >= 0.1 } }
+
+    private fun firstRun(hours: List<Hour>, value: (Hour) -> Double?): Window? {
+        val start = hours.indexOfFirst { value(it) != null }
+        if (start < 0) return null
+        var end = start
+        while (end + 1 < hours.size && value(hours[end + 1]) != null) end++
+        val peak = (start..end).maxOf { value(hours[it])!! }
+        return Window(hours[start].time, hours[end].time.plusHours(1), peak, start == 0)
+    }
+}

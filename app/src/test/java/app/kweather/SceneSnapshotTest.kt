@@ -43,8 +43,8 @@ import java.io.File
 class SceneSnapshotTest {
     private val density = 2.625f
     private val widthDp = 412f
-    private val heightDp = 520f
     private val textBottomDp = 293f
+    private val heightDp = textBottomDp + 176f // hero text plus SCENE_BAND in HomeScreen
 
     private fun spec(
         sky: SkyType,

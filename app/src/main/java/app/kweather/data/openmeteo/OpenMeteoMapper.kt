@@ -10,6 +10,7 @@ import app.kweather.domain.Weather
 import app.kweather.domain.Wind
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
 
 /** Open-Meteo returns local ISO times without an offset because we ask for timezone=auto. */
 private fun time(s: String): LocalDateTime = LocalDateTime.parse(s)
@@ -33,6 +34,7 @@ fun ForecastResponse.toWeather(place: Place, fetchedAt: LocalDateTime, air: AirQ
     )
 
     val h = hourly
+    val thisHour = currentDomain.time.truncatedTo(ChronoUnit.HOURS)
     val hours = h.time.indices.mapNotNull { i ->
         val temp = h.temperature.getOrNull(i) ?: return@mapNotNull null
         Hour(
@@ -53,10 +55,10 @@ fun ForecastResponse.toWeather(place: Place, fetchedAt: LocalDateTime, air: AirQ
             pressure = h.pressure.getOrNull(i),
             uvIndex = h.uvIndex.getOrNull(i),
         )
-    }
+    }.filterNot { it.time.isBefore(thisHour) }
 
     val d = daily
-    val days = d.time.indices.mapNotNull { i ->
+    val allDays = d.time.indices.mapNotNull { i ->
         val max = d.temperatureMax.getOrNull(i) ?: return@mapNotNull null
         val min = d.temperatureMin.getOrNull(i) ?: return@mapNotNull null
         Day(
@@ -76,6 +78,11 @@ fun ForecastResponse.toWeather(place: Place, fetchedAt: LocalDateTime, air: AirQ
         )
     }
 
+    // past_days=1 puts yesterday first; it only feeds the daylight comparison.
+    val today = currentDomain.time.toLocalDate()
+    val (past, days) = allDays.partition { it.date.isBefore(today) }
+    val yesterday = past.lastOrNull()?.takeIf { it.date == today.minusDays(1) }
+
     return Weather(
         place = place,
         fetchedAt = fetchedAt,
@@ -85,5 +92,6 @@ fun ForecastResponse.toWeather(place: Place, fetchedAt: LocalDateTime, air: AirQ
         airQuality = air?.current?.let {
             AirQuality(usAqi = it.usAqi?.toInt(), pm25 = it.pm25, pm10 = it.pm10)
         },
+        yesterdayDaylight = yesterday?.let { d.daylightDuration.getOrNull(d.time.indexOf(it.date.toString())) },
     )
 }

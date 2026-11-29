@@ -73,6 +73,15 @@ class Fmt(val settings: AppSettings) {
         return if (settings.pressure == PressureUnit.InHg) String.format(Locale.ROOT, "%.2f", v) else v.roundToInt().toString()
     }
 
+    /** A signed pressure change in the user's unit, with a true minus sign: "−3", "+0.09". */
+    fun pressureDelta(hpa: Double): String {
+        val v = hpa * settings.pressure.perHpa
+        val digits = if (settings.pressure == PressureUnit.InHg) 2 else 0
+        val text = String.format(Locale.ROOT, "%.${digits}f", kotlin.math.abs(v))
+        val zero = text.all { it == '0' || it == '.' }
+        return (if (zero) "" else if (v < 0) "\u2212" else "+") + text
+    }
+
     fun precip(mm: Double): String = when (settings.precipitation) {
         PrecipUnit.Mm -> String.format(Locale.ROOT, "%.1f mm", mm)
         PrecipUnit.Inch -> String.format(Locale.ROOT, "%.2f in", mm / 25.4)

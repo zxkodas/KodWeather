@@ -31,6 +31,13 @@ class UnitsTest {
         ),
     )
 
+    @Test fun pressureDeltas() {
+        assertEquals("\u22123", metric.pressureDelta(-3.2))
+        assertEquals("+1", metric.pressureDelta(1.0))
+        assertEquals("0", metric.pressureDelta(0.2))
+        assertEquals("\u22120.09", imperial.pressureDelta(-3.0))
+    }
+
     @Test fun temperatures() {
         assertEquals("24°", metric.temp(24.4))
         assertEquals("32°", imperial.temp(0.0))
