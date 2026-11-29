@@ -110,8 +110,9 @@ object MoonMath {
         else -> "Waning crescent"
     }
 
-    /** Days until the next full moon. */
+    /** Days until the next full moon; 0 while [name] still says "Full moon", even just after the exact instant. */
     fun daysToFull(phase: Double): Int {
+        if (phase in 0.5..<0.53) return 0
         val delta = if (phase <= 0.5) 0.5 - phase else 1.5 - phase
         return (delta * SYNODIC_DAYS).toInt()
     }

@@ -56,6 +56,15 @@ class WeatherMathTest {
         assertTrue(new < 0.03 || new > 0.97)
     }
 
+    @Test fun daysToFullJustPastFull() {
+        // Named "Full moon" a few hours after the exact instant: must not say "in 29 days".
+        assertEquals("Full moon", MoonMath.name(0.51))
+        assertEquals(0, MoonMath.daysToFull(0.51))
+        assertEquals(0, MoonMath.daysToFull(0.49))
+        assertEquals(28, MoonMath.daysToFull(0.53))
+        assertEquals(14, MoonMath.daysToFull(0.0))
+    }
+
     @Test fun wmoCodes() {
         assertEquals(Condition.Clear, Condition.fromWmo(0))
         assertEquals(Condition.Thunderstorm, Condition.fromWmo(95))

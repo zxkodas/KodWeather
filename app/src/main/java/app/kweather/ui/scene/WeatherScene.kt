@@ -102,6 +102,19 @@ internal fun DrawScope.drawScene(spec: SceneSpec, palette: ScenePalette, t: Floa
 /** Top of the far ground, in stage units above the bottom edge. */
 internal const val GROUND_TOP = 64f
 
+/** Horizontal center of the high sun and the moon, in stage units (the stage is 390 wide). */
+internal const val DISC_X = 300f
+
+/**
+ * Where the high sun or moon starts, as a fraction of the scene width, so hero text can stop short of it;
+ * null when neither is drawn up there. The sun's rim (radius 56) is the wider of the two.
+ */
+fun SceneSpec.skyDiscLeft(): Float? {
+    val open = sky == SkyType.Clear || sky == SkyType.PartlyCloudy
+    val high = time == TimeOfDay.Day || time == TimeOfDay.Night
+    return if (open && high) (DISC_X - 56f) / 390f else null
+}
+
 /** Everything about the scene that doesn't change from frame to frame. */
 internal class Stage(val spec: SceneSpec, val p: ScenePalette, val size: Size, val textBottom: Float) {
     val w = size.width
@@ -125,10 +138,10 @@ internal class Stage(val spec: SceneSpec, val p: ScenePalette, val size: Size, v
 
     val sunCenter = when (spec.time) {
         TimeOfDay.Dawn -> Offset(90f * u, ground - 6f * u)
-        TimeOfDay.Dusk -> Offset(300f * u, ground - 6f * u)
-        else -> Offset(300f * u, 140f * u)
+        TimeOfDay.Dusk -> Offset(DISC_X * u, ground - 6f * u)
+        else -> Offset(DISC_X * u, 140f * u)
     }
-    val moonCenter = Offset(300f * u, 130f * u)
+    val moonCenter = Offset(DISC_X * u, 130f * u)
 
     /** 0 = thick haze, 1 = crystal clear. From visibility when known, else a typical value for the sky. */
     val clarity: Float = run {

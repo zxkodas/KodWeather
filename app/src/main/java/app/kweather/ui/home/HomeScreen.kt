@@ -5,6 +5,7 @@ import app.kweather.ui.settings.LocalFmt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
@@ -54,6 +56,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
@@ -71,6 +75,7 @@ import app.kweather.ui.scene.LocalPalette
 import app.kweather.ui.scene.SceneSpec
 import app.kweather.ui.scene.ScenePalette
 import app.kweather.ui.scene.WeatherScene
+import app.kweather.ui.scene.skyDiscLeft
 import app.kweather.ui.theme.KWeatherTheme
 
 /** Actions a page can trigger, so the page itself stays free of navigation and permissions. */
@@ -142,7 +147,11 @@ private fun WeatherContent(
                             .statusBarsPadding(),
                     ) {
                         PageHeader(index, count, actions.onOpenPlaces, actions.onOpenSettings, palette.heroInk)
-                        Hero(page, weather, palette.heroInk, Modifier.padding(start = 24.dp, top = 8.dp, bottom = 12.dp))
+                        BoxWithConstraints(Modifier.fillMaxWidth()) {
+                            // A long place name wraps before the high sun or moon instead of running over it.
+                            val nameMax = spec.skyDiscLeft()?.let { maxWidth * it - HERO_START - 12.dp } ?: Dp.Unspecified
+                            Hero(page, weather, palette.heroInk, nameMax, Modifier.padding(start = HERO_START, top = 8.dp, bottom = 12.dp))
+                        }
                     }
                     Spacer(Modifier.height(SCENE_BAND))
                 }
@@ -187,6 +196,7 @@ fun StatusBarIcons(dark: Boolean) {
 
 /** Scene shown below the hero text: room for the low clouds, the ridge and the grass. */
 private val SCENE_BAND = 176.dp
+private val HERO_START = 24.dp
 
 /** Places button on the left, one dot per page in the middle, settings on the right. */
 @Composable
@@ -229,13 +239,17 @@ private fun PageHeader(
 }
 
 @Composable
-private fun Hero(page: PageState, weather: Weather, ink: Color, modifier: Modifier = Modifier) {
+private fun Hero(page: PageState, weather: Weather, ink: Color, nameMaxWidth: Dp, modifier: Modifier = Modifier) {
     val c = weather.current
     val today = weather.today
     val f = LocalFmt.current
     val name = page.place?.name ?: weather.place.name
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            Modifier.widthIn(max = nameMaxWidth),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             if (page.isCurrent) {
                 Icon(
                     painterResource(R.drawable.ic_location),
@@ -244,7 +258,12 @@ private fun Hero(page: PageState, weather: Weather, ink: Color, modifier: Modifi
                     modifier = Modifier.size(18.dp),
                 )
             }
-            Text(name, style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Medium, color = ink))
+            Text(
+                name,
+                style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Medium, color = ink),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         Text(
             f.temp(c.temperature),
