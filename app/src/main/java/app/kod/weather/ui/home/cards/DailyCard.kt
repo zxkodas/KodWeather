@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -51,16 +52,18 @@ fun DailyCard(weather: Weather) {
 }
 
 private val GLYPH = 22.dp
-private val GAP = 6.dp
-private val LABEL = 44.dp
+private val GAP = 8.dp
 private val TEMP = 34.dp
 
-/** Where the condition (line one) and the rain/gust line (line two) both start. */
-private val DETAIL_START = GLYPH + GAP + LABEL + GAP
+/** The glyphs leave ~3 of 24 units empty on the left; pulling them in lines the icons up with the card title. */
+private val GLYPH_INSET = (-2.5).dp
+
+/** Where the day name (line one) and the detail line (line two) both start. */
+private val TEXT_START = GLYPH + GLYPH_INSET + GAP
 
 /**
- * Line one: icon, day, condition, high and low. Line two, under the condition: rain on the left,
- * the strongest gust pinned to the right edge so it lines up with the low temperature on every row.
+ * Line one: icon, day, high and low. Line two, under the day: condition and rain on the left, the strongest
+ * gust on the right with its arrow last, so arrows and text both end on the same edge as the low temperature.
  */
 @Composable
 private fun DayRow(day: Day, label: String) {
@@ -68,21 +71,12 @@ private fun DayRow(day: Day, label: String) {
     val f = LocalFmt.current
     Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            ConditionIcon(day.condition, isDay = true, size = GLYPH)
-            Spacer(Modifier.width(GAP))
+            ConditionIcon(day.condition, isDay = true, size = GLYPH, modifier = Modifier.offset(x = GLYPH_INSET))
+            Spacer(Modifier.width(GLYPH_INSET + GAP))
             Text(
                 label,
                 style = TextStyle(fontSize = 15.sp, fontWeight = if (label == "Today") FontWeight.Bold else FontWeight.Normal, color = p.onCard),
                 maxLines = 1,
-                modifier = Modifier.width(LABEL),
-            )
-            Spacer(Modifier.width(GAP))
-            // Daily codes describe the daytime sky, so "Sunny" rather than "Clear".
-            Text(
-                day.condition.labelFor(isDay = true),
-                style = TextStyle(fontSize = 13.sp, color = p.onCardVariant),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
             Text(
@@ -98,32 +92,32 @@ private fun DayRow(day: Day, label: String) {
                 modifier = Modifier.width(TEMP),
             )
         }
-        Row(Modifier.fillMaxWidth().padding(start = DETAIL_START), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = TEXT_START), verticalAlignment = Alignment.CenterVertically) {
             val figure = SpanStyle(fontFamily = NumberFamily, fontFeatureSettings = TABULAR)
-            val wet = day.precipitationProbability >= 10
             Text(
                 buildAnnotatedString {
-                    if (wet) {
-                        withStyle(figure) { append("${day.precipitationProbability}%") }
-                        append(" rain")
-                        if (day.precipitationSum >= 0.05) {
-                            append(" · ")
-                            withStyle(figure) { append(f.precip(day.precipitationSum)) }
+                    // Daily codes describe the daytime sky, so "Sunny" rather than "Clear".
+                    append(day.condition.labelFor(isDay = true))
+                    // Under 10 % the chance is noise; the hourly card hides it the same way.
+                    if (day.precipitationProbability >= 10) {
+                        append(" · ")
+                        withStyle(SpanStyle(color = p.rain)) {
+                            withStyle(figure) { append("${day.precipitationProbability}%") }
+                            append(" rain")
+                            if (day.precipitationSum >= 0.05) {
+                                append(" · ")
+                                withStyle(figure) { append(f.precip(day.precipitationSum)) }
+                            }
                         }
-                    } else {
-                        append("Dry")
                     }
                 },
-                style = TextStyle(fontSize = 12.sp, color = if (wet) p.rain else p.onCardVariant),
+                style = TextStyle(fontSize = 12.sp, color = p.onCardVariant),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
             val strong = day.gustMax >= 50
             val gustColor = if (strong) p.gust else p.onCardVariant
-            Canvas(Modifier.padding(start = 8.dp, end = 4.dp).size(12.dp)) {
-                windArrow(center, day.windDirection, size.width, gustColor)
-            }
             Text(
                 buildAnnotatedString {
                     append("gusts ")
@@ -132,7 +126,11 @@ private fun DayRow(day: Day, label: String) {
                 },
                 style = TextStyle(fontSize = 12.sp, color = gustColor, fontWeight = if (strong) FontWeight.SemiBold else FontWeight.Normal),
                 maxLines = 1,
+                modifier = Modifier.padding(start = 8.dp),
             )
+            Canvas(Modifier.padding(start = 5.dp).size(12.dp)) {
+                windArrow(center, day.windDirection, size.width, gustColor)
+            }
         }
     }
 }

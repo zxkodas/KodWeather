@@ -67,9 +67,9 @@ fun CardTitle(text: String, trailing: String? = null) {
 
 /** Small condition glyph drawn in code so it matches the scene art. */
 @Composable
-fun ConditionIcon(condition: Condition, isDay: Boolean, size: Dp = 24.dp) {
+fun ConditionIcon(condition: Condition, isDay: Boolean, size: Dp = 24.dp, modifier: Modifier = Modifier) {
     val p = LocalPalette.current
-    Canvas(Modifier.size(size)) { conditionGlyph(condition, isDay, p, this.size.width) }
+    Canvas(modifier.size(size)) { conditionGlyph(condition, isDay, p, this.size.width) }
 }
 
 /** The [ConditionIcon] glyph drawn at the origin of the current DrawScope, [side] px wide. */
