@@ -1,4 +1,4 @@
-# KWeather design direction
+# Kod Weather design direction
 
 Dial: ENERGY 3 / RHYTHM 2 / MOTION 2
 

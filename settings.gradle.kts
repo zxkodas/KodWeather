@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "KWeather"
+rootProject.name = "KodWeather"
 include(":app")

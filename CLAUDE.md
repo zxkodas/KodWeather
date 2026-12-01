@@ -2,20 +2,22 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-KWeather: an ad-free Android weather app (Kotlin, Jetpack Compose, single `app` module, package `app.kweather`). Data-heavy, especially wind; official alerts; animated per-condition scenes.
+Kod Weather: an ad-free Android weather app (Kotlin, Jetpack Compose, single `app` module, package and app ID `app.kod.weather`). Data-heavy, especially wind; official alerts; animated per-condition scenes. "Kod" is the brand for a family of apps (`app.kod.<name>`, "Kod <Name>"). The app was called KWeather until 0.3.0-alpha and was renamed because KDE ships an app with that name. Don't use a bare K prefix for new names.
 
 ## Commands
 
 Needs JDK 17+ (`jvmToolchain(17)`) and the Android SDK with compile SDK 37.2. If no system JDK is set up, point `JAVA_HOME` at one before running Gradle.
 
+On Windows/PowerShell run `.\gradlew.bat` instead of `./gradlew`, and set env vars first: `$env:SCENE_SET = 'after'; .\gradlew.bat ...`. `sdkmanager` now forwards to the Android CLI (`cmdline-tools\latest\bin\android.exe`), which uses slash package names: `android --no-metrics sdk install platforms/android-37.2`.
+
 ```bash
 ./gradlew assembleDebug                      # debug APK -> app/build/outputs/apk/debug/app-debug.apk
 ./gradlew assembleRelease                    # R8-minified, signed with the debug key (alpha releases)
 ./gradlew testDebugUnitTest                  # all JVM unit tests
-./gradlew testDebugUnitTest --tests 'app.kweather.AlertsTest'                 # one class
-./gradlew testDebugUnitTest --tests 'app.kweather.UnitsTest.temperatures'     # one test
-SCENE_SET=after ./gradlew testDebugUnitTest --tests 'app.kweather.SceneSnapshotTest'   # scene PNGs -> app/build/scene-snapshots/after/
-./gradlew testDebugUnitTest --tests 'app.kweather.CardSnapshotTest'          # home cards per demo city -> app/build/card-snapshots/
+./gradlew testDebugUnitTest --tests 'app.kod.weather.AlertsTest'                 # one class
+./gradlew testDebugUnitTest --tests 'app.kod.weather.UnitsTest.temperatures'     # one test
+SCENE_SET=after ./gradlew testDebugUnitTest --tests 'app.kod.weather.SceneSnapshotTest'   # scene PNGs -> app/build/scene-snapshots/after/
+./gradlew testDebugUnitTest --tests 'app.kod.weather.CardSnapshotTest'          # home cards per demo city -> app/build/card-snapshots/
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
@@ -25,13 +27,13 @@ Versions are pinned in `gradle/libs.versions.toml`. AGP 9 provides built-in Kotl
 
 ## Architecture
 
-No DI framework: `KWeatherApp` (the `Application`) wires one Ktor/OkHttp client and the repositories; ViewModels get them through `viewModelFactory` + `APPLICATION_KEY`.
+No DI framework: `KodWeatherApp` (the `Application`) wires one Ktor/OkHttp client and the repositories; ViewModels get them through `viewModelFactory` + `APPLICATION_KEY`.
 
 **Data flow.** `PlacesRepository` (DataStore) holds saved places, the "use current location" flag and the last GPS place. `HomeViewModel` combines that with per-place forecast data, location state and alerts into `HomeUiState.pages: List<PageState>` — one page for current location (if enabled, key `Place.CURRENT_ID`) followed by saved places. On place changes it loads each place's disk cache first, then refreshes; the current-location page refreshes only after a location fix. `WeatherRepository` caches the raw Open-Meteo JSON per place (keyed by rounded lat/lon) and `prune()`s caches for removed places.
 
 **Navigation** lives entirely in `ui/AppRoot.kt`: a saved string back stack (`home/places/settings/demoList/demo`) plus an open-alert overlay (`"pageKey|alertId"`), no navigation library. `PageActions` keeps `WeatherPage` free of navigation/permission code; the demo gallery reuses `WeatherPage` with its own actions.
 
-**Scenes and theming.** `SceneSpec.from(weather)` maps the WMO condition + time of day (dawn/day/dusk/night from sunrise/sunset; daylight 0 = polar night, ~24 h = midnight sun) + wind/precip/moon phase. `ScenePalette.forSpec` derives every screen color from the scene; `KWeatherTheme` exposes it as `LocalPalette`. `WeatherScene` draws on a 390-unit stage through `drawWithCache`: `Stage` (built once per size/spec) holds the layers `SkyLayer`, `CloudLayer`, `GroundLayer` and `WeatherLayer` (`ui/scene/Scene*.kt`), with paths, brushes and soft half-resolution sprites (clouds, deck bands, fog banks, rain shafts) prebuilt; each frame only positions them. Particle slant/drift/cloud speed follow real wind; cloud count follows `cloudCover`, horizon haze follows `visibility`. Time is read only inside `onDrawBehind` (redraw, not recomposition). Stages are built on `Dispatchers.Default`; only the current pager page animates (`motion = active`); particles and grass are drawn in batched calls (`drawRawPoints`, one combined path per shade), never one call per item, since per-item calls on two visible pages made swipes jank. Motion is off if the app setting or Android's animator scale says so. Hero text color and the veil behind it (`heroInk`/`heroScrim`) are computed per palette; `ContrastTest` checks hero, card and wind-panel colors for every `SkyType` × `TimeOfDay`, so run it after any palette change.
+**Scenes and theming.** `SceneSpec.from(weather)` maps the WMO condition + time of day (dawn/day/dusk/night from sunrise/sunset; daylight 0 = polar night, ~24 h = midnight sun) + wind/precip/moon phase. `ScenePalette.forSpec` derives every screen color from the scene; `KodWeatherTheme` exposes it as `LocalPalette`. `WeatherScene` draws on a 390-unit stage through `drawWithCache`: `Stage` (built once per size/spec) holds the layers `SkyLayer`, `CloudLayer`, `GroundLayer` and `WeatherLayer` (`ui/scene/Scene*.kt`), with paths, brushes and soft half-resolution sprites (clouds, deck bands, fog banks, rain shafts) prebuilt; each frame only positions them. Particle slant/drift/cloud speed follow real wind; cloud count follows `cloudCover`, horizon haze follows `visibility`. Time is read only inside `onDrawBehind` (redraw, not recomposition). Stages are built on `Dispatchers.Default`; only the current pager page animates (`motion = active`); particles and grass are drawn in batched calls (`drawRawPoints`, one combined path per shade), never one call per item, since per-item calls on two visible pages made swipes jank. Motion is off if the app setting or Android's animator scale says so. Hero text color and the veil behind it (`heroInk`/`heroScrim`) are computed per palette; `ContrastTest` checks hero, card and wind-panel colors for every `SkyType` × `TimeOfDay`, so run it after any palette change.
 
 **Units.** API data is always metric. All display formatting goes through `ui/settings/Fmt` (from `AppSettings`, provided as `LocalFmt` at the root): temperatures, temperature deltas, wind, pressure, rain, distance, and 12/24 h times. Don't format units or times directly in cards.
 
@@ -51,4 +53,4 @@ No DI framework: `KWeatherApp` (the `Application`) wires one Ktor/OkHttp client 
 ## Repository conventions
 
 - Commit messages, PR descriptions and release notes must not contain AI co-author trailers or "Generated with Claude Code"-style lines.
-- Releases are GitHub pre-releases tagged `vX.Y.Z-alpha`, with the release APK attached as `KWeather-X.Y.Z-alpha.apk`; bump `versionCode`/`versionName` in `app/build.gradle.kts` first.
+- Releases are GitHub pre-releases tagged `vX.Y.Z-alpha`, with the release APK attached as `KodWeather-X.Y.Z-alpha.apk`; bump `versionCode`/`versionName` in `app/build.gradle.kts` first.

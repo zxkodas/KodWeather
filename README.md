@@ -1,4 +1,4 @@
-# KWeather
+# Kod Weather
 
 An ad-free Android weather app
 
