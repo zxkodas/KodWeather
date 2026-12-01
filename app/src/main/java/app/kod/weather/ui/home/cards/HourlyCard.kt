@@ -67,7 +67,7 @@ fun HourlyCard(weather: Weather) {
     var expanded by rememberSaveable { mutableStateOf(false) }
 
     SceneCard {
-        CardTitle("Next 24 hours", "${if (expanded) "every hour" else "every 3 h"} · ${f.windUnit}")
+        CardTitle("Next 24 hours")
         Text(summary(hours, f), style = TextStyle(fontSize = 15.sp, color = p.onCard))
         if (expanded) EveryHour(hours) else EveryThirdHour(hours.filterIndexed { i, _ -> i % STEP == 0 })
         // Accent only where it reads as body text (ContrastTest guarantees 3:1, text wants 4.5:1).
@@ -116,7 +116,7 @@ private fun EveryThirdHour(hours: List<Hour>) {
             // The row keeps its height when dry, so columns line up across cards and days.
             if (h.precipitationProbability >= RAIN_SHOWN) text("${h.precipitationProbability}%", rainStyle, G_RAIN)
             windArrow(Offset(cx, (G_ARROW + 6.5f).dp.toPx()), h.wind.direction, 13.dp.toPx(), p.onCard)
-            text(f.windValue(h.wind.speed), windStyle, G_WIND)
+            text(windLabel(h, i, f), windStyle, G_WIND)
         }
     }
 }
@@ -190,7 +190,7 @@ private fun EveryHour(hours: List<Hour>) {
             }
 
             windArrow(Offset(cx, (windTop + 6f).dp.toPx()), h.wind.direction, 12.dp.toPx(), p.onCard)
-            val wind = measurer.measure(f.windValue(h.wind.speed), windStyle)
+            val wind = measurer.measure(windLabel(h, i, f), windStyle)
             drawText(wind, topLeft = Offset(cx - wind.size.width / 2, (windTop + 14f).dp.toPx()))
         }
     }
@@ -202,6 +202,10 @@ private fun timeLabel(h: Hour, index: Int, f: Fmt): Pair<String, Boolean> = when
     h.time.toLocalTime() == LocalTime.MIDNIGHT -> h.time.toLocalDate().shortDay() to true
     else -> f.hour(h.time) to false
 }
+
+/** Wind speed, with the unit on the first column only so the row still says what the numbers are. */
+private fun windLabel(h: Hour, index: Int, f: Fmt): String =
+    if (index == 0) f.wind(h.wind.speed) else f.windValue(h.wind.speed)
 
 /** One plain sentence about the hours the card shows, agreeing with the rain row under the curve. */
 private fun summary(hours: List<Hour>, f: Fmt): String {
